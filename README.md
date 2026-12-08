@@ -16,7 +16,6 @@ Keyfold is a web application that encrypts and decrypts files with a password. Y
 ## Contents
 
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [How it works](#how-it-works)
 - [Supported algorithms](#supported-algorithms)
@@ -42,14 +41,6 @@ Keyfold is a web application that encrypts and decrypts files with a password. Y
 | **Activity history** | File name, action, algorithm, result and time. No secrets are stored |
 | **Guess protection** | 8 failed attempts per 10 minutes per IP, then a wait |
 | **No server storage** | Files are processed in memory and returned straight to the user |
-
-## Screenshots
-
-> Add your screenshots to `docs/screenshots/` and link them here.
-
-| Encrypt | Recovery key | Activity |
-|---|---|---|
-| `docs/screenshots/encrypt.png` | `docs/screenshots/recovery.png` | `docs/screenshots/history.png` |
 
 ## Tech stack
 

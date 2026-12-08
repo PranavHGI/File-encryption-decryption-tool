@@ -34,11 +34,14 @@ Keyfold is a web application that encrypts and decrypts files with a password. Y
 |---|---|
 | **Multiple algorithms** | AES-256-GCM, ChaCha20-Poly1305, AES-256-CBC + HMAC-SHA256 |
 | **Strong key derivation** | PBKDF2-HMAC-SHA256 (600,000 rounds) or scrypt, with a random salt per file |
-| **Recovery key** | A random key shown once that can unlock the file if the password is lost |
+| **Recovery key** | A random 256-bit key shown once that can unlock the file if the password is lost |
 | **Password reset** | Set a new password with the recovery key or the old password, without re-encrypting the file |
 | **Tamper detection** | A wrong password or any changed byte makes decryption fail |
-| **File inspector** | Read a file's algorithm and settings without any password |
-| **Activity history** | File name, action, algorithm, result and time. No secrets are stored |
+| **Smart `.enc` detection** | Dragging or selecting a `.enc` file automatically inspects its header and flags recovery-key availability |
+| **Interactive workbench** | Drag-and-drop file zone, upload progress bar, light/dark theme toggle, and keyboard shortcuts (`1`–`4`, `Esc`) |
+| **Password tools** | Live password-strength meter, match indicator, show/hide toggle, and CSPRNG password generator |
+| **Live envelope blueprint** | Interactive binary layout diagram (`Prefix \| Salt \| PW Slot \| RK Slot \| IV \| Ciphertext`) and cipher/KDF guide |
+| **Activity history** | Filterable, searchable log of filename, size, action, algorithm, result and relative time. No secrets are stored |
 | **Guess protection** | 8 failed attempts per 10 minutes per IP, then a wait |
 | **No server storage** | Files are processed in memory and returned straight to the user |
 
@@ -102,8 +105,8 @@ The prefix holds the format version, algorithm and key-derivation settings. Thes
 **Requirements:** Python 3.9 or newer and Git.
 
 ```bash
-git clone https://github.com/PranavHGI/keyfold.git
-cd keyfold
+git clone https://github.com/PranavHGI/File-encryption-decryption-tool.git
+cd File-encryption-decryption-tool
 python -m venv venv
 venv\Scripts\activate          # Windows
 # source venv/bin/activate     # Linux / macOS
@@ -117,10 +120,10 @@ Open **http://127.0.0.1:5000**. The page loads Bootstrap and fonts from the inte
 
 | Tab | What to do |
 |---|---|
-| **Encrypt** | Choose a file, set a password, pick an algorithm, keep "Create a recovery key" ticked, and save the key shown |
-| **Decrypt** | Choose the `.enc` file, then enter the password or choose "Recovery key" and paste it |
-| **Reset password** | Choose the `.enc` file, prove ownership with the recovery key or old password, and set a new password |
-| **File details** | Choose any `.enc` file to see its algorithm and whether it has a recovery key |
+| **Encrypt** | Drop or choose a file, enter or generate a strong password, pick an algorithm & KDF, keep "Create a one-time recovery key" checked, and copy or download the key shown |
+| **Decrypt** | Drop or choose the `.enc` file (metadata is auto-detected), then unlock with your password or **Recovery key** |
+| **Reset password** | Drop or choose the `.enc` file, authenticate with the recovery key or current password, and set & confirm a new password |
+| **File details** | Drop or choose any `.enc` file to immediately inspect its format version, algorithm, KDF, size, and recovery-key status |
 
 ## API routes
 
@@ -169,9 +172,9 @@ requirements.txt  Python packages
 
 ## Roadmap
 
+- [x] Password-strength meter
 - [ ] User accounts and login
 - [ ] Streaming encryption for large files
-- [ ] Password-strength meter
 - [ ] Argon2id as a third key-derivation option
 - [ ] Docker setup
 

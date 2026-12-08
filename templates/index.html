@@ -1,112 +1,523 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Keyfold - File Encryption and Decryption Tool</title>
+  <title>Keyfold — Envelope File Encryption</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
 </head>
 <body>
-<main class="container page">
-  <header class="mb-4">
-    <div class="brand">Keyfold</div>
-    <h1>Lock a file. Unlock it with your password or recovery key.</h1>
-    <p class="lead-text">Choose your algorithm. Files are processed in memory and never saved on the server.</p>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-wrap">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z"/>
+            <circle cx="12" cy="11" r="2.2"/>
+            <path d="M12 13.2V16"/>
+          </svg>
+        </span>
+        <span class="brand-name">Keyfold</span>
+        <span class="version-badge">v2 Envelope</span>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="trust-pill" title="Files are processed strictly in RAM and never written to disk on the server">
+          <span class="trust-dot" aria-hidden="true"></span>
+          <span>In-memory · Zero storage</span>
+        </div>
+        <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle light/dark theme">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
   </header>
 
-  <section class="panel">
-    <div class="mode-switch" role="tablist" aria-label="Choose action">
-      <button type="button" class="mode-btn active" data-mode="encrypt" role="tab">Encrypt</button>
-      <button type="button" class="mode-btn" data-mode="decrypt" role="tab">Decrypt</button>
-      <button type="button" class="mode-btn" data-mode="reset" role="tab">Reset password</button>
-      <button type="button" class="mode-btn" data-mode="inspect" role="tab">File details</button>
-    </div>
-
-    <form id="tool-form" novalidate>
-      <div class="mb-3">
-        <label for="file" class="form-label" id="file-label">File to encrypt</label>
-        <input class="form-control" type="file" id="file">
-        <div class="form-text">Up to {{ max_mb }} MB.</div>
+  <main class="container page" id="app-root" data-max-mb="{{ max_mb }}" data-min-pw="{{ min_pw }}">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Lock a file. Unlock it with your password or recovery key.</h1>
+        <p class="lead-text">Authenticated envelope encryption with AES-256-GCM, ChaCha20-Poly1305, or AES-256-CBC + HMAC. Every byte stays in memory.</p>
       </div>
-
-      <div class="grp mb-3" id="g-cred">
-        <span class="form-label d-block">Unlock with</span>
-        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="cred" id="cred-pw" value="password" checked><label class="form-check-label" for="cred-pw">Password</label></div>
-        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="cred" id="cred-rk" value="recovery"><label class="form-check-label" for="cred-rk">Recovery key</label></div>
-        <p class="form-text mb-0" id="lost-note">Lost your password? Choose recovery key. With neither, nobody can open the file, including this tool.</p>
+      <div class="shortcut-hints" aria-hidden="true">
+        <span class="kbd-hint"><kbd>1</kbd>–<kbd>4</kbd> Switch mode</span>
+        <span class="kbd-hint"><kbd>Esc</kbd> Clear file</span>
       </div>
+    </section>
 
-      <div class="grp mb-3" id="g-pass">
-        <label for="password" class="form-label" id="pass-label">Password</label>
-        <input class="form-control" type="password" id="password" autocomplete="off">
-        <div class="form-text" id="pass-help">At least {{ min_pw }} characters.</div>
-      </div>
+    <div class="workspace-grid">
+      <!-- Primary Workbench -->
+      <section class="panel panel-main" aria-label="Encryption workbench">
+        <div class="mode-switch" role="tablist" aria-label="Choose action">
+          <button type="button" class="mode-btn active" data-mode="encrypt" role="tab" aria-selected="true" id="tab-encrypt">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>Encrypt</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="decrypt" role="tab" aria-selected="false" id="tab-decrypt">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+            </svg>
+            <span>Decrypt</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="reset" role="tab" aria-selected="false" id="tab-reset">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+            <span>Reset password</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="inspect" role="tab" aria-selected="false" id="tab-inspect">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <circle cx="11.5" cy="14.5" r="2.5"/>
+              <path d="M13.5 16.5L16 19"/>
+            </svg>
+            <span>File details</span>
+          </button>
+        </div>
 
-      <div class="grp mb-3" id="g-rec">
-        <label for="recovery_key" class="form-label">Recovery key</label>
-        <input class="form-control mono" type="text" id="recovery_key" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-…">
-      </div>
+        <p class="mode-subtitle" id="mode-subtitle">Wrap any file with a random 256-bit data key and optional one-time recovery key.</p>
 
-      <div class="grp mb-3" id="g-new">
-        <label for="new_password" class="form-label">New password</label>
-        <input class="form-control" type="password" id="new_password" autocomplete="off">
-      </div>
+        <form id="tool-form" novalidate>
+          <!-- Interactive Dropzone -->
+          <div class="field-block">
+            <div class="field-header">
+              <label for="file" class="form-label mb-0" id="file-label">File to encrypt</label>
+              <span class="field-meta">Max {{ max_mb }} MB</span>
+            </div>
 
-      <div class="grp mb-3" id="g-confirm">
-        <label for="confirm" class="form-label">Repeat password</label>
-        <input class="form-control" type="password" id="confirm" autocomplete="off">
-      </div>
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Select or drop a file">
+              <input class="file-input-hidden" type="file" id="file">
+              <div class="dropzone-empty" id="dropzone-empty">
+                <div class="dropzone-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <div class="dropzone-title">Drag &amp; drop your file here, or <span class="dropzone-browse">browse</span></div>
+                <div class="dropzone-hint" id="dropzone-hint">Any file type supported up to {{ max_mb }} MB</div>
+              </div>
 
-      <div class="grp" id="g-options">
-        <div class="row g-3 mb-3">
-          <div class="col-sm-6">
-            <label for="algorithm" class="form-label">Encryption algorithm</label>
-            <select class="form-select" id="algorithm">{% for a in algs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select>
+              <div class="file-card d-none" id="file-card">
+                <div class="file-card-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+                    <polyline points="13 2 13 9 20 9"/>
+                  </svg>
+                </div>
+                <div class="file-card-info">
+                  <div class="file-card-name" id="file-name"></div>
+                  <div class="file-card-meta">
+                    <span id="file-size"></span>
+                    <span class="file-badge d-none" id="file-enc-badge">Keyfold .enc</span>
+                  </div>
+                </div>
+                <button type="button" class="btn-clear-file" id="file-clear" aria-label="Remove selected file" title="Remove file">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Auto-inspected header strip -->
+            <div class="smart-banner d-none" id="smart-banner"></div>
           </div>
-          <div class="col-sm-6">
-            <label for="kdf" class="form-label">Password-to-key method</label>
-            <select class="form-select" id="kdf">{% for k in kdfs %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select>
+
+          <!-- Credential Selector (Decrypt / Reset) -->
+          <div class="grp field-block d-none" id="g-cred">
+            <span class="form-label d-block">Unlock with</span>
+            <div class="cred-grid">
+              <label class="cred-option" for="cred-pw">
+                <input class="cred-radio" type="radio" name="cred" id="cred-pw" value="password" checked>
+                <span class="cred-card">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                  <span>Password</span>
+                </span>
+              </label>
+              <label class="cred-option" for="cred-rk" id="cred-rk-wrap">
+                <input class="cred-radio" type="radio" name="cred" id="cred-rk" value="recovery">
+                <span class="cred-card">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                  </svg>
+                  <span>Recovery key</span>
+                </span>
+              </label>
+            </div>
+            <p class="form-text mb-0 mt-2" id="lost-note">Lost your password? Switch to Recovery key. Without either credential, the data cannot be recovered.</p>
+          </div>
+
+          <!-- Password Input -->
+          <div class="grp field-block" id="g-pass">
+            <div class="field-header">
+              <label for="password" class="form-label mb-0" id="pass-label">Password</label>
+              <button type="button" class="btn-inline-action" id="gen-pw" title="Generate a strong random password">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                </svg>
+                <span>Generate strong</span>
+              </button>
+            </div>
+            <div class="pw-input-wrap">
+              <input class="form-control" type="password" id="password" autocomplete="off" placeholder="Enter at least {{ min_pw }} characters">
+              <button type="button" class="pw-toggle" data-target="password" aria-label="Show password" title="Show or hide password">
+                <svg class="eye-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="eye-closed d-none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+              </button>
+            </div>
+            <div class="strength-panel" id="pw-strength-wrap">
+              <div class="strength-bars" aria-hidden="true">
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+              </div>
+              <div class="strength-meta">
+                <span id="pw-strength-label" class="strength-label">Minimum {{ min_pw }} characters</span>
+                <div class="strength-checks" id="pw-checks">
+                  <span class="check-pill" data-check="len">{{ min_pw }}+ chars</span>
+                  <span class="check-pill" data-check="case">A–z</span>
+                  <span class="check-pill" data-check="num">0–9 / symbol</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-text d-none" id="pass-help">At least {{ min_pw }} characters.</div>
+          </div>
+
+          <!-- Recovery Key Input -->
+          <div class="grp field-block d-none" id="g-rec">
+            <div class="field-header">
+              <label for="recovery_key" class="form-label mb-0">Recovery key</label>
+              <span class="rk-format-badge" id="rk-format-badge">52 Base32 chars</span>
+            </div>
+            <input class="form-control mono" type="text" id="recovery_key" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-…">
+            <div class="form-text">Dashes and spaces are optional. Case-insensitive.</div>
+          </div>
+
+          <!-- New Password Input (Reset Mode) -->
+          <div class="grp field-block d-none" id="g-new">
+            <div class="field-header">
+              <label for="new_password" class="form-label mb-0">New password</label>
+              <button type="button" class="btn-inline-action" id="gen-new-pw" title="Generate a strong random password">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                </svg>
+                <span>Generate strong</span>
+              </button>
+            </div>
+            <div class="pw-input-wrap">
+              <input class="form-control" type="password" id="new_password" autocomplete="off" placeholder="Enter new password (min {{ min_pw }} chars)">
+              <button type="button" class="pw-toggle" data-target="new_password" aria-label="Show new password" title="Show or hide password">
+                <svg class="eye-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="eye-closed d-none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+              </button>
+            </div>
+            <div class="strength-panel" id="new-pw-strength-wrap">
+              <div class="strength-bars" aria-hidden="true">
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+              </div>
+              <div class="strength-meta">
+                <span id="new-pw-strength-label" class="strength-label">Minimum {{ min_pw }} characters</span>
+                <div class="strength-checks" id="new-pw-checks">
+                  <span class="check-pill" data-check="len">{{ min_pw }}+ chars</span>
+                  <span class="check-pill" data-check="case">A–z</span>
+                  <span class="check-pill" data-check="num">0–9 / symbol</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Confirm Password Input -->
+          <div class="grp field-block" id="g-confirm">
+            <div class="field-header">
+              <label for="confirm" class="form-label mb-0" id="confirm-label">Repeat password</label>
+              <span class="match-pill d-none" id="confirm-match"></span>
+            </div>
+            <div class="pw-input-wrap">
+              <input class="form-control" type="password" id="confirm" autocomplete="off" placeholder="Re-enter password to confirm">
+              <button type="button" class="pw-toggle" data-target="confirm" aria-label="Show repeated password" title="Show or hide password">
+                <svg class="eye-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="eye-closed d-none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Algorithm & KDF Options -->
+          <div class="grp field-block" id="g-options">
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label for="algorithm" class="form-label">Encryption algorithm</label>
+                <select class="form-select mono-select" id="algorithm">
+                  {% for a in algs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+                </select>
+                <div class="option-caption" id="alg-desc"></div>
+              </div>
+              <div class="col-sm-6">
+                <label for="kdf" class="form-label">Key derivation (KDF)</label>
+                <select class="form-select mono-select" id="kdf">
+                  {% for k in kdfs %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+                </select>
+                <div class="option-caption" id="kdf-desc"></div>
+              </div>
+            </div>
+
+            <label class="toggle-card" for="recovery">
+              <input class="form-check-input toggle-card-input" type="checkbox" id="recovery" checked>
+              <span class="toggle-card-body">
+                <span class="toggle-card-title">Create a one-time recovery key <span class="rec-badge">Recommended</span></span>
+                <span class="toggle-card-desc">Generates a backup key shown once after encryption so you can unlock or reset a forgotten password.</span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Upload & Crypto Progress -->
+          <div class="progress-wrap d-none" id="progress-wrap" aria-live="polite">
+            <div class="progress-top">
+              <span id="progress-stage">Uploading file…</span>
+              <span id="progress-pct" class="mono">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Alert Banner -->
+          <div id="message" class="alert-banner d-none" role="alert"></div>
+
+          <button type="submit" class="btn btn-lock w-100" id="submit-btn">
+            <span class="btn-spinner d-none" id="btn-spinner" aria-hidden="true"></span>
+            <span id="submit-text">Encrypt and download</span>
+          </button>
+        </form>
+
+        <!-- One-time Recovery Key Vault -->
+        <div id="recovery-box" class="rk-box d-none" role="region" aria-label="One-time recovery key">
+          <div class="rk-header">
+            <div class="rk-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="M9 12l2 2 4-4"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="h6 mb-1">Save your one-time recovery key now</h2>
+              <p class="mb-0 rk-sub">This key is never stored on the server and will not be shown again.</p>
+            </div>
+          </div>
+          <div class="rk-key-wrap">
+            <code id="rk-text" class="rk-text"></code>
+          </div>
+          <div class="d-flex flex-wrap gap-2 my-3">
+            <button type="button" class="btn btn-rk-action" id="rk-copy">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Copy key</span>
+            </button>
+            <button type="button" class="btn btn-rk-action" id="rk-save">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Download .txt backup</span>
+            </button>
+          </div>
+          <div class="rk-confirm-row">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="rk-ok">
+              <label class="form-check-label" for="rk-ok">I have saved my recovery key somewhere safe</label>
+            </div>
+            <button type="button" class="btn btn-lock btn-sm" id="rk-done" disabled>Done</button>
           </div>
         </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="recovery" checked>
-          <label class="form-check-label" for="recovery">Create a recovery key (recommended)</label>
-          <div class="form-text">You get one key to use if you forget the password. It is shown once.</div>
+
+        <!-- Inspected File Details -->
+        <div id="details-wrap" class="details-wrap d-none">
+          <div class="details-header">
+            <span class="details-title">Envelope Header Inspection</span>
+            <span class="details-pill">Readable without password</span>
+          </div>
+          <dl id="details" class="details-grid"></dl>
+          <div class="details-actions">
+            <button type="button" class="btn btn-rk-action btn-sm" id="details-to-decrypt">Decrypt this file</button>
+            <button type="button" class="btn btn-rk-action btn-sm" id="details-to-reset">Reset password</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Context & Envelope Sidebar -->
+      <aside class="panel-side" aria-label="Security blueprint and specifications">
+        <section class="panel blueprint-card">
+          <div class="side-head">
+            <h2 class="side-title">Live Envelope Blueprint</h2>
+            <span class="side-chip" id="bp-mode-chip">Encrypt</span>
+          </div>
+          <p class="side-copy" id="bp-summary">Your file is sealed with a fresh 256-bit data key (DEK), wrapped twice inside the v2 binary header.</p>
+
+          <div class="envelope-diagram" id="envelope-diagram" role="list" aria-label="Binary envelope structure">
+            <button type="button" class="env-seg env-active" data-seg="prefix" role="listitem">
+              <span class="env-seg-name">Prefix</span>
+              <span class="env-seg-size">12 B</span>
+            </button>
+            <button type="button" class="env-seg" data-seg="salt" role="listitem">
+              <span class="env-seg-name">Salt</span>
+              <span class="env-seg-size">16 B</span>
+            </button>
+            <button type="button" class="env-seg" data-seg="pwslot" role="listitem">
+              <span class="env-seg-name">PW Slot</span>
+              <span class="env-seg-size">60 B</span>
+            </button>
+            <button type="button" class="env-seg" data-seg="rkslot" id="env-seg-rk" role="listitem">
+              <span class="env-seg-name">RK Slot</span>
+              <span class="env-seg-size">60 B</span>
+            </button>
+            <button type="button" class="env-seg" data-seg="iv" role="listitem">
+              <span class="env-seg-name">IV</span>
+              <span class="env-seg-size" id="env-iv-size">12 B</span>
+            </button>
+            <button type="button" class="env-seg env-seg-wide" data-seg="body" role="listitem">
+              <span class="env-seg-name">Ciphertext + Auth Tag</span>
+              <span class="env-seg-size">Variable</span>
+            </button>
+          </div>
+
+          <div class="seg-inspector" id="seg-inspector">
+            <strong id="seg-title">Prefix (12 bytes)</strong>
+            <span id="seg-desc">Authenticated header storing magic bytes, format version, cipher ID, KDF ID, and work factor.</span>
+          </div>
+
+          <div class="live-config" id="live-config">
+            <div class="cfg-row"><span>Cipher</span><strong class="mono" id="cfg-alg">aes-256-gcm</strong></div>
+            <div class="cfg-row"><span>Key derivation</span><strong class="mono" id="cfg-kdf">pbkdf2-sha256</strong></div>
+            <div class="cfg-row"><span>Recovery slot</span><strong id="cfg-rk">Enabled (one-time key)</strong></div>
+            <div class="cfg-row"><span>Rate limit</span><strong>8 attempts / 10 min</strong></div>
+          </div>
+        </section>
+
+        <section class="panel spec-card">
+          <div class="side-head">
+            <h2 class="side-title">Cipher &amp; KDF Guide</h2>
+            <span class="side-chip side-chip-muted">256-bit</span>
+          </div>
+          <div class="spec-block" id="spec-alg-box">
+            <div class="spec-label">Selected Cipher</div>
+            <div class="spec-name mono" id="spec-alg-name">aes-256-gcm</div>
+            <p class="spec-text" id="spec-alg-text"></p>
+          </div>
+          <div class="spec-divider"></div>
+          <div class="spec-block" id="spec-kdf-box">
+            <div class="spec-label">Selected KDF</div>
+            <div class="spec-name mono" id="spec-kdf-name">pbkdf2-sha256</div>
+            <p class="spec-text" id="spec-kdf-text"></p>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Recent Activity Section -->
+    <section class="panel history-panel mt-4" aria-label="Recent activity">
+      <div class="history-toolbar">
+        <div class="history-title-group">
+          <h2 class="h5 mb-0">Recent activity</h2>
+          <span class="history-count" id="history-count">0</span>
+          <div class="history-stats" id="history-stats"></div>
+        </div>
+
+        <div class="history-controls">
+          <div class="filter-pills" role="group" aria-label="Filter activity">
+            <button type="button" class="filter-pill active" data-filter="all">All</button>
+            <button type="button" class="filter-pill" data-filter="encrypt">Encrypted</button>
+            <button type="button" class="filter-pill" data-filter="decrypt">Decrypted</button>
+            <button type="button" class="filter-pill" data-filter="reset">Reset</button>
+            <button type="button" class="filter-pill" data-filter="failed">Failed</button>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" class="form-control form-control-sm search-input" id="history-search" placeholder="Filter by filename…" aria-label="Filter recent activity by filename">
+          </div>
+
+          <button type="button" class="icon-btn" id="history-refresh" aria-label="Refresh activity" title="Refresh activity log">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <div id="message" class="alert d-none" role="alert"></div>
-      <button type="submit" class="btn btn-lock" id="submit-btn">Encrypt and download</button>
-    </form>
-
-    <div id="recovery-box" class="rk-box d-none">
-      <h2 class="h6">Save your recovery key now</h2>
-      <p class="mb-2">This is the only time it is shown. Store it somewhere safe and separate from the file.</p>
-      <code id="rk-text" class="rk-text"></code>
-      <div class="d-flex gap-2 my-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="rk-copy">Copy key</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="rk-save">Download key as text</button>
+      <div class="table-responsive">
+        <table class="table history-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">File</th>
+              <th scope="col">Size</th>
+              <th scope="col">Action</th>
+              <th scope="col">Algorithm</th>
+              <th scope="col">Result</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
       </div>
-      <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="rk-ok"><label class="form-check-label" for="rk-ok">I have saved my recovery key</label></div>
-      <button type="button" class="btn btn-lock btn-sm" id="rk-done" disabled>Done</button>
-    </div>
+      <div id="history-empty" class="empty-state d-none">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <p class="mb-0" id="history-empty-text">No encryption activity recorded yet.</p>
+      </div>
+    </section>
+  </main>
 
-    <dl id="details" class="details d-none"></dl>
-  </section>
+  <div class="toast-container-custom" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <section class="mt-5">
-    <h2 class="h5 mb-3">Recent activity</h2>
-    <div class="table-responsive">
-      <table class="table history-table align-middle">
-        <thead><tr><th scope="col">Time</th><th scope="col">File</th><th scope="col">Action</th><th scope="col">Algorithm</th><th scope="col">Result</th></tr></thead>
-        <tbody id="history-body"></tbody>
-      </table>
-    </div>
-    <p id="history-empty" class="text-muted d-none">Nothing here yet.</p>
-  </section>
-</main>
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
